@@ -1,5 +1,7 @@
 # TicketForge
 
+[![tests](https://github.com/aryangorde6/TicketForge/actions/workflows/tests.yml/badge.svg)](https://github.com/aryangorde6/TicketForge/actions/workflows/tests.yml)
+
 Convert meeting transcripts into properly-structured Linear tickets in seconds.
 
 Built with **Python end to end** — a [FastAPI](https://fastapi.tiangolo.com/)
@@ -20,7 +22,7 @@ For a 20-person team, that's $130K/year in lost capacity. TicketForge fixes this
 
 - **Confidence scoring** — every extraction comes with a 0–1 score so humans review what needs review, not everything
 - **Source quotes** — every ticket links back to the exact line in the transcript. No hallucinations.
-- **Smart assignee matching** — Levenshtein + first-name boost matches "marcus" to "Marcus Chen" at 88%
+- **Smart assignee matching** — Levenshtein + first-name boost matches "marcus" to "Marcus Chen", and still catches transcription typos like "Marcos" (83% similarity)
 - **Voice → tickets** — record a meeting and Whisper transcribes it in seconds
 
 ## Stack
@@ -55,6 +57,30 @@ python run.py                    # http://127.0.0.1:8000
 # or: uvicorn app.main:app --reload
 ```
 
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The suite runs offline: Groq and Linear are faked at the network boundary, and an
+unmocked call fails the test instead of reaching a real API. It covers:
+
+- **Extraction** (`tests/test_extract.py`): code-fence / prose clean-up, Pydantic
+  schema rejection (bad enums, out-of-range confidence, missing source quotes),
+  and the retry: exactly one retry with a stricter prompt, then a hard failure
+- **Assignee matching** (`tests/test_match.py`): first-name, typo, last-name and
+  email-handle matches, ranking between similar names, the 0.55 cut-off
+- **Linear client** (`tests/test_linear_client.py`): the `issueCreate` payload
+  (priority mapping, ISO vs relative due dates, quoted source in the description),
+  GraphQL and HTTP errors, inactive-user filtering, the 5-minute workspace cache
+- **Routes** (`tests/test_routes.py`): extract → review → push through FastAPI,
+  signed-cookie sessions, reviewer edits reaching Linear, failure paths, and the
+  Whisper transcription endpoint
+
+CI runs the suite on Python 3.11 and 3.13 for every push and pull request.
+
 ## Environment variables
 
 | Variable           | Required        | Purpose                                 |
@@ -72,6 +98,7 @@ app/         FastAPI app, routes, extraction, matching, Linear client, models
 templates/   Jinja2 pages (index, extract, review, success)
 static/      CSS + vanilla JS
 public/      favicon / OG assets
+tests/       pytest suite (offline; Groq + Linear faked)
 run.py       dev entrypoint
 ```
 
