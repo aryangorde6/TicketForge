@@ -114,10 +114,11 @@
 
           <div id="rows">
           {% for item in payload.items %}
-          {% set low = item.confidence < 0.7 %}
+          {% set unverified = not item.quote_verified %}
+          {% set low = item.confidence < 0.7 or unverified %}
           {% set conf_cls = 'conf-hi' if item.confidence >= 0.85 else ('conf-med' if item.confidence >= 0.7 else 'conf-low') %}
           {% set aname = item.assignee_hint or (users | selectattr('id', 'equalto', item.assignee_user_id) | map(attribute='name') | first if item.assignee_user_id else None) %}
-          <div class="review-row{{ ' low-conf' if low else '' }}" data-id="{{ item.id }}" data-conf="{{ item.confidence }}"
+          <div class="review-row{{ ' low-conf' if low else '' }}" data-id="{{ item.id }}" data-conf="{{ item.confidence }}" data-unverified="{{ '1' if unverified else '0' }}"
                data-search="{{ (item.title ~ ' ' ~ item.description ~ ' ' ~ (item.assignee_hint or '') ~ ' ' ~ item.source_quote) | lower }}">
             <div class="review-row-main">
               <div class="flex items-center justify-center"><input type="checkbox" class="row-select" /></div>
@@ -127,7 +128,9 @@
                   <button type="button" class="icon-btn expand-toggle" aria-label="Expand">▸</button>
                   <input class="cell-input" name="title" value="{{ item.title }}" style="font-weight: 500;" />
                 </div>
-                {% if low %}
+                {% if unverified %}
+                <div class="match-note warn" style="margin-left: 28px;">⚠ Quote not found in transcript · check before pushing</div>
+                {% elif low %}
                 <div class="match-note warn" style="margin-left: 28px;">⚠ Review recommended · low-confidence extraction</div>
                 {% endif %}
               </div>
@@ -166,7 +169,7 @@
 
             <div class="expand-panel" style="display: none;">
               <div class="expand-inner">
-                <div class="mono" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-2);">❝ Source quote from transcript</div>
+                <div class="mono" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-2);">{% if unverified %}❝ Source quote · not found in transcript{% else %}❝ Source quote from transcript{% endif %}</div>
                 <blockquote class="blockquote">“{{ item.source_quote }}”</blockquote>
                 <div class="mono" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-2); margin-top: 8px;">Description</div>
                 <textarea class="desc-area" name="description">{{ item.description }}</textarea>

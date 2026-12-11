@@ -49,6 +49,7 @@ def review_item(**overrides) -> ReviewItem:
         "due_date_hint": None,
         "confidence": 0.93,
         "source_quote": "I'll dig into the Stripe logs today.",
+        "quote_verified": True,
         "assignee_user_id": None,
         "team_id": None,
     }
@@ -122,6 +123,17 @@ def test_description_carries_source_quote_and_confidence(fake_linear):
     assert description.startswith("Gateway times out intermittently.")
     assert "> Line one.\n> Line two." in description
     assert "confidence 88%" in description
+    assert "**Source from transcript:**" in description
+
+
+def test_unverified_quote_is_not_presented_as_a_transcript_source(fake_linear):
+    fake = fake_linear(created())
+
+    create_issues([review_item(quote_verified=False)], default_team_id="team-platform")
+
+    description = fake.issue_input()["description"]
+    assert "Source from transcript" not in description
+    assert "not found in the transcript" in description
 
 
 def test_creates_one_issue_per_item(fake_linear):

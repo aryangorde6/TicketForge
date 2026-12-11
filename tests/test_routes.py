@@ -19,7 +19,10 @@ from app.config import settings
 from app.linear_client import LinearError
 from app.models import ActionItem, ExtractionResult, PushResult
 
-TRANSCRIPT = "Marcus: I'll take the OAuth2 migration next sprint."
+TRANSCRIPT = (
+    "Marcus: I'll take the OAuth2 migration next sprint.\n"
+    "Priya: Someone should refresh the docs eventually."
+)
 
 
 def extraction() -> ExtractionResult:
@@ -38,6 +41,7 @@ def extraction() -> ExtractionResult:
                 due_date_hint="2026-06-01",
                 confidence=0.92,
                 source_quote="I'll take the OAuth2 migration next sprint.",
+                quote_verified=True,
             ),
             ActionItem(
                 id="item-docs",
@@ -48,6 +52,7 @@ def extraction() -> ExtractionResult:
                 due_date_hint=None,
                 confidence=0.6,
                 source_quote="Someone should refresh the docs eventually.",
+                quote_verified=True,
             ),
         ],
     )
@@ -171,6 +176,21 @@ def test_review_page_shows_the_extraction(client, extracted):
     assert "Deprecate the v1 auth flow." in page
 
 
+def test_review_page_flags_quotes_missing_from_the_transcript(client, monkeypatch, workspace):
+    result = extraction()
+    invented = result.action_items[0].model_copy(
+        update={"id": "item-billing", "title": "Rewrite billing", "quote_verified": False}
+    )
+    result.action_items = [result.action_items[0], invented]
+    monkeypatch.setattr(main, "extract_action_items", lambda transcript: result)
+    monkeypatch.setattr(main, "get_workspace", lambda: workspace)
+
+    page = client.post("/extract", data={"transcript": TRANSCRIPT}).text
+
+    assert page.count("Quote not found in transcript") == 1
+    assert "1 needs review" in page  # high confidence, but the quote can't be backed up
+
+
 def test_extract_still_works_when_linear_is_unreachable(client, monkeypatch):
     def linear_down():
         raise LinearError("Linear API error: unreachable")
@@ -214,6 +234,19 @@ def test_push_sends_the_reviewed_items_to_linear(client, extracted, pushed):
     assert docs.assignee_user_id is None
     assert docs.due_date_hint is None
     assert "PLT-100" in response.text and "PLT-101" in response.text
+
+
+def test_push_rechecks_quotes_against_the_transcript(client, extracted, pushed):
+    form = review_form(
+        extracted,
+        source_quote=["I'll take the OAuth2 migration next sprint.", "Priya: I'll rewrite billing."],
+    )
+
+    client.post("/push", data=form)
+
+    oauth, docs = pushed[0]["items"]
+    assert oauth.quote_verified is True
+    assert docs.quote_verified is False  # the hidden field was edited; it's not trusted
 
 
 def test_push_clears_the_session(client, extracted, pushed):

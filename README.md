@@ -21,7 +21,7 @@ For a 20-person team, that's $130K/year in lost capacity. TicketForge fixes this
 ## Differentiators
 
 - **Confidence scoring** — every extraction comes with a 0–1 score so humans review what needs review, not everything
-- **Source quotes** — every ticket links back to the exact line in the transcript. No hallucinations.
+- **Source quotes** — every ticket carries the transcript line it came from, and each quote is checked against the transcript: one the model can't back up is flagged for review instead of being passed off as a source
 - **Smart assignee matching** — Levenshtein + first-name boost matches "marcus" to "Marcus Chen", and still catches transcription typos like "Marcos" (83% similarity)
 - **Voice → tickets** — record a meeting and Whisper transcribes it in seconds
 
@@ -70,6 +70,8 @@ unmocked call fails the test instead of reaching a real API. It covers:
 - **Extraction** (`tests/test_extract.py`): code-fence / prose clean-up, Pydantic
   schema rejection (bad enums, out-of-range confidence, missing source quotes),
   and the retry: exactly one retry with a stricter prompt, then a hard failure
+- **Quote check** (`tests/test_quotes.py`): quotes survive reformatting (case,
+  punctuation, speaker labels, elisions) but paraphrased or invented ones are caught
 - **Assignee matching** (`tests/test_match.py`): first-name, typo, last-name and
   email-handle matches, ranking between similar names, the 0.55 cut-off
 - **Linear client** (`tests/test_linear_client.py`): the `issueCreate` payload
@@ -94,7 +96,7 @@ CI runs the suite on Python 3.11 and 3.13 for every push and pull request.
 ## Project layout
 
 ```
-app/         FastAPI app, routes, extraction, matching, Linear client, models
+app/         FastAPI app, routes, extraction, quote check, matching, Linear client, models
 templates/   Jinja2 pages (index, extract, review, success)
 static/      CSS + vanilla JS
 public/      favicon / OG assets

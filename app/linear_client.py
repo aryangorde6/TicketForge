@@ -107,7 +107,12 @@ def _build_description(item: ReviewItem) -> str:
     if item.due_date_hint:
         parts.append(f"\n**Due:** {item.due_date_hint}")
     quoted = item.source_quote.replace("\n", "\n> ")
-    parts.append(f"\n---\n**Source from transcript:**\n> {quoted}")
+    heading = (
+        "Source from transcript:"
+        if item.quote_verified
+        else "Source quoted by the model (not found in the transcript):"
+    )
+    parts.append(f"\n---\n**{heading}**\n> {quoted}")
     parts.append(
         f"\n_Extracted by TicketForge with confidence {round(item.confidence * 100)}%._"
     )

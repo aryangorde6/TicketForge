@@ -42,6 +42,8 @@ class ActionItem(BaseModel):
     due_date_hint: Optional[str] = None
     confidence: float
     source_quote: str
+    # False when the source quote can't be found in the transcript (see quotes.py).
+    quote_verified: bool
 
 
 class ExtractionResult(BaseModel):

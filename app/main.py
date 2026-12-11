@@ -23,6 +23,7 @@ from .extract import extract_action_items
 from .linear_client import LinearError, create_issues, get_workspace
 from .match import match_assignee
 from .models import ExtractPayload, LinearTeam, LinearUser, Priority, ReviewItem
+from .quotes import quote_in_transcript
 from .sample_transcripts import SAMPLE_SCENARIOS, SAMPLE_TRANSCRIPT
 
 logging.basicConfig(level=logging.INFO)
@@ -90,6 +91,11 @@ def _scenarios_json() -> str:
             for s in SAMPLE_SCENARIOS
         ]
     )
+
+
+def _needs_review(item: ReviewItem) -> bool:
+    """Low model confidence, or a source quote that isn't in the transcript."""
+    return item.confidence < 0.7 or not item.quote_verified
 
 
 def _distinct_users(items: list[ReviewItem]) -> list[dict[str, str]]:
@@ -225,7 +231,7 @@ def review_page(request: Request):
             "priorities": PRIORITIES,
             "destinations": _destinations(),
             "team_label": team_label,
-            "low_confidence_count": sum(1 for it in payload.items if it.confidence < 0.7),
+            "low_confidence_count": sum(1 for it in payload.items if _needs_review(it)),
             "error": None,
         },
     )
@@ -258,6 +264,7 @@ async def push_submit(request: Request):
         priority = priorities[i] if priorities[i] in PRIORITIES else "medium"
         assignee = assignees[i] if i < len(assignees) and assignees[i] else None
         due = dues[i].strip() if i < len(dues) and dues[i].strip() else None
+        quote = quotes[i] if i < len(quotes) else ""
         items.append(
             ReviewItem(
                 id=ids[i],
@@ -267,7 +274,9 @@ async def push_submit(request: Request):
                 priority=priority,  # type: ignore[arg-type]
                 due_date_hint=due,
                 confidence=confidence,
-                source_quote=quotes[i] if i < len(quotes) else "",
+                source_quote=quote,
+                # Re-checked here: the quote round-trips through a hidden form field.
+                quote_verified=quote_in_transcript(quote, payload.transcript),
                 assignee_user_id=assignee,
                 match_score=None,
                 team_id=payload.default_team_id,
@@ -289,7 +298,7 @@ async def push_submit(request: Request):
                 "priorities": PRIORITIES,
                 "destinations": _destinations(),
                 "team_label": team_label,
-                "low_confidence_count": sum(1 for it in payload.items if it.confidence < 0.7),
+                "low_confidence_count": sum(1 for it in payload.items if _needs_review(it)),
                 "error": msg,
             },
             status_code=status,

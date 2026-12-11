@@ -18,6 +18,7 @@ from pydantic import ValidationError
 
 from .config import settings
 from .models import ActionItem, ExtractionRaw, ExtractionResult
+from .quotes import quote_in_transcript
 
 log = logging.getLogger("ticketforge.extract")
 
@@ -169,6 +170,11 @@ def extract_action_items(transcript: str) -> ExtractionResult:
                 f"{second_err}\n\nLast raw response:\n{second_raw[:2000]}"
             ) from second_err
 
+    verified = [quote_in_transcript(item.source_quote, transcript) for item in parsed.action_items]
+    for item, ok in zip(parsed.action_items, verified):
+        if not ok:
+            log.warning("[extract] source quote not found in transcript: %r", item.title)
+
     return ExtractionResult(
         meeting_summary=parsed.meeting_summary,
         decisions=parsed.decisions,
@@ -184,7 +190,8 @@ def extract_action_items(transcript: str) -> ExtractionResult:
                 due_date_hint=item.due_date_hint,
                 confidence=max(0.0, min(1.0, item.confidence)),
                 source_quote=item.source_quote,
+                quote_verified=ok,
             )
-            for item in parsed.action_items
+            for item, ok in zip(parsed.action_items, verified)
         ],
     )

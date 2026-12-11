@@ -104,7 +104,23 @@ def test_valid_response_is_parsed_on_the_first_call(fake_groq):
     assert item.priority == "urgent"
     assert item.confidence == 0.93
     assert item.source_quote in TRANSCRIPT
+    assert item.quote_verified is True
     uuid.UUID(item.id)  # every item gets a fresh id
+
+
+def test_quote_missing_from_the_transcript_is_flagged(fake_groq):
+    invented = make_item(
+        title="Rewrite the billing service",
+        source_quote="Aryan: I'll also rewrite the billing service.",
+        confidence=0.95,
+    )
+    fake_groq(json.dumps(make_extraction(action_items=[make_item(), invented])))
+
+    real, made_up = extract.extract_action_items(TRANSCRIPT).action_items
+
+    assert real.quote_verified is True
+    assert made_up.quote_verified is False
+    assert made_up.confidence == 0.95  # the model's score is kept; the flag is separate
 
 
 def test_request_uses_json_mode_and_includes_the_transcript(fake_groq):

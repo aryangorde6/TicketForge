@@ -58,7 +58,7 @@
     var q = (filterInput ? filterInput.value : "").trim().toLowerCase();
     rows().forEach(function (r) {
       var matchQ = !q || (r.dataset.search || "").indexOf(q) !== -1;
-      var isLow = parseFloat(r.dataset.conf) < 0.85;
+      var isLow = parseFloat(r.dataset.conf) < 0.85 || r.dataset.unverified === "1";
       var show = matchQ && (!lowOnly || isLow);
       r.classList.toggle("hidden-row", !show);
     });
